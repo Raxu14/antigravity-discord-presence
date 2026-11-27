@@ -1,13 +1,22 @@
 # Antigravity Discord Presence
 
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+![Node.js ≥ 18](https://img.shields.io/badge/node-%E2%89%A5%2018-339933.svg)
+![Platform: Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6.svg)
+![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
+
 Show on Discord what you are building in Google Antigravity: the project, what the agent is doing right now, the tokens used and the model.
 
-```
-Watching Antigravity
-Project: my-app
-Editing files · 4.3M tokens
-00:42 elapsed
-```
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshot-working.png" alt="Discord card while the agent is working: project, Editing files and the token count" width="300"><br><sub><b>Agent is working</b></sub></td>
+    <td align="center"><img src="assets/screenshot-waiting.png" alt="Discord card while Antigravity waits for you: Waiting for you and the token count" width="300"><br><sub><b>Waiting for you</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/screenshot-usage.png" alt="Discord card showing the share of the weekly and 5-hour limit used" width="300"><br><sub><b>Real usage limits</b>, in turn with the status</sub></td>
+    <td align="center"><img src="assets/screenshot-done.png" alt="Discord card after a task ends: Task done and the token count" width="300"><br><sub><b>Task done</b></sub></td>
+  </tr>
+</table>
 
 - **Live status:** Thinking, Planning, Editing files, Reading code, Running commands, Browsing the web, Running agents, Waiting for approval, Stopping, then Task done, Stopped or Hit an error for 10 minutes after a task ends, and Waiting for you.
 - **Real usage limits:** how much of your weekly and 5-hour Antigravity limit is used, read from Antigravity itself. It takes turns with the status line every 15 seconds, and the weekly reset date is in the image tooltip.
