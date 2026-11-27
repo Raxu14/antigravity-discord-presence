@@ -80,6 +80,7 @@ const HELP = `Antigravity Discord Presence
   node app/cli.js uninstall          stop and remove autostart
   node app/cli.js start | stop       start or stop the background process
   node app/cli.js status             what is shown on Discord right now
+  node app/cli.js usage on|off       weekly / 5h limit usage on Discord
   node app/cli.js doctor             check that everything is set up
   node app/cli.js set-app-id <ID>    your Discord Application ID
   node app/cli.js language en|pl
@@ -108,6 +109,8 @@ const HELP = `Antigravity Discord Presence
       if (!s || (await send('ping')) !== 'pong') return say('Not running. Start it with: node app/cli.js start');
       say(`Discord: ${s.discord ? 'connected' : 'not connected'}${s.error ? ` (${s.error})` : ''}`);
       say(`Antigravity: ${s.antigravity && s.antigravity.running ? `running, ${s.antigravity.status}` : 'not running'}`);
+      const q = s.antigravity && s.antigravity.quota;
+      if (q) say(`Usage: ${[q.weekly && `weekly ${Math.round(q.weekly.used * 100)}% used`, q.fiveHour && `5h ${Math.round(q.fiveHour.used * 100)}% used`].filter(Boolean).join(', ')}`);
       if (s.activity) say(`Shown: ${s.activity.details}${s.activity.state ? `\n       ${s.activity.state}` : ''}`);
       else say('Shown: nothing');
       return;
@@ -118,6 +121,7 @@ const HELP = `Antigravity Discord Presence
     case 'language': if (!['en', 'pl'].includes(a)) return say('Usage: language en|pl'); writeConfig({ language: a }); return say('Saved.');
     case 'project': writeConfig({ showProject: onoff(a) }); return say('Saved.');
     case 'title': writeConfig({ showTitle: onoff(a) }); return say('Saved.');
+    case 'usage': writeConfig({ showUsage: onoff(a) }); return say('Saved.');
     case 'tokens': writeConfig({ showTokens: onoff(a) }); return say('Saved.');
     case 'alias': {
       if (!a) return say('Usage: alias "<project>" "<shown name>"  (no shown name = remove)');

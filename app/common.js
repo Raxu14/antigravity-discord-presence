@@ -39,6 +39,7 @@ const DEFAULT_CONFIG = {
   showStatus: true,       // Working / Waiting and the current kind of work
   showTokens: true,       // tokens used in the current conversation
   showModel: true,        // model and plan in the image tooltip
+  showUsage: true,        // weekly / 5-hour limit usage, shown in turn with the status line
   largeImageKey: '',      // Art Asset key; empty = the application's own icon
   largeImageText: 'Antigravity',
   promoButton: true,      // "Get this plugin" button
@@ -74,12 +75,16 @@ const STRINGS = {
     working: 'Working', thinking: 'Thinking', waiting: 'Waiting for you', approval: 'Waiting for approval',
     edit: 'Editing files', read: 'Reading code', run: 'Running commands', web: 'Browsing the web',
     agent: 'Running agents', tool: 'Using tools', plan: 'Planning', getPlugin: 'Get this plugin', planSuffix: 'plan',
+    done: 'Task done', stopped: 'Stopped', error: 'Hit an error', limit: 'Hit a step limit', canceling: 'Stopping',
+    weekly: 'Weekly limit', fiveHour: '5h limit', used: 'used', resets: 'resets',
   },
   pl: {
     project: 'Projekt', inAntigravity: 'Pracuje w Antigravity', tokens: 'tokenów', noTokens: 'Tokeny: brak danych',
     working: 'Pracuje', thinking: 'Myśli', waiting: 'Czeka na Ciebie', approval: 'Czeka na zgodę',
     edit: 'Edytuje pliki', read: 'Czyta kod', run: 'Uruchamia komendy', web: 'Przegląda internet',
     agent: 'Uruchamia agentów', tool: 'Używa narzędzi', plan: 'Planuje', getPlugin: 'Pobierz wtyczkę', planSuffix: 'plan',
+    done: 'Zadanie skończone', stopped: 'Zatrzymane', error: 'Wystąpił błąd', limit: 'Limit kroków', canceling: 'Zatrzymuje',
+    weekly: 'Limit tygodniowy', fiveHour: 'Limit 5h', used: 'zużyte', resets: 'reset',
   },
 };
 const strings = (lang) => STRINGS[lang] || STRINGS.en;

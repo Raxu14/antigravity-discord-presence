@@ -21,6 +21,7 @@ const ipcPath = process.platform === 'win32' ? `\\\\?\\pipe\\agdp-test-discord-$
 const ctlPath = process.platform === 'win32' ? `\\\\.\\pipe\\agdp-test-ctl-${process.pid}` : path.join(tmp, 'ctl.sock');
 
 let stepStatus = 'CORTEX_STEP_STATUS_RUNNING';
+let runStatus = 'CASCADE_RUN_STATUS_RUNNING', endReason = '';
 const ls = http.createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
@@ -32,6 +33,14 @@ const ls = http.createServer((req, res) => {
       ReadProject: { project: { name: 'my-app' } },
       GetCascadeTrajectorySteps: { steps: [{ type: 'CORTEX_STEP_TYPE_USER_INPUT', status: 'CORTEX_STEP_STATUS_DONE' }, { type: 'CORTEX_STEP_TYPE_CODE_ACTION', status: stepStatus }] },
       GetCascadeTrajectoryGeneratorMetadata: JSON.parse(body).generatorMetadataOffset ? {} : { generatorMetadata: [{ chatModel: { modelDisplayName: 'Gemini Test', usage: { inputTokens: '1000', outputTokens: '234' } } }] },
+      GetAllCascadeTrajectories: { trajectorySummaries: { [CONV]: {
+        summary: 'x', stepCount: 3, status: runStatus, lastModifiedTime: new Date().toISOString(),
+        latestExecutorTerminationReason: endReason, trajectoryMetadata: { projectId: 'p1' },
+        annotations: { title: 'Zajęcia', lastUserViewTime: new Date(1000).toISOString() } } } },
+      RetrieveUserQuotaSummary: { response: { groups: [
+        { description: 'Models within this group: Other Model', buckets: [{ window: 'weekly', remainingFraction: 0.1 }] },
+        { description: 'Models within this group: Gemini Test, Gemini Other', buckets: [
+          { window: 'weekly', remainingFraction: 0.77, resetTime: '2026-12-03T10:00:00Z' }, { window: '5h', remainingFraction: 0.95 }] }] } },
       GetUserStatus: { userStatus: { email: 'secret@example.com', planStatus: { planInfo: { planName: 'Pro' } } } },
     }[m];
     res.writeHead(out ? 200 : 404, { 'Content-Type': 'application/json' });
@@ -66,23 +75,31 @@ const waitFor = async (fn, ms = 15000) => { const t = Date.now(); while (Date.no
   const env = { ...process.env, AGDP_GEMINI_DIR: gem, AGDP_DATA_DIR: data, AGDP_DISCORD_IPC: ipcPath, AGDP_PIPE: ctlPath };
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'app', 'daemon.js')], { env, stdio: 'inherit' });
   try {
-    const a = await waitFor(() => activities.find((x) => x && x.details));
+    const a = await waitFor(() => activities.find((x) => x && /tokens/.test(x.state || '')));
     assert.strictEqual(a.details, 'Project: my-app');
     assert.strictEqual(a.state, 'Editing files · 1.2K tokens');
     assert.strictEqual(a.assets.large_image, 'logo');
-    assert.strictEqual(a.assets.large_text, 'Gemini Test · Pro plan');
+    assert.strictEqual(a.assets.large_text, 'Gemini Test · Pro plan · Weekly limit resets Dec 3');
     assert.ok(!JSON.stringify(a).includes('secret@example.com'), 'email must never be sent');
     assert.ok(!JSON.stringify(a).includes('Zajęcia'), 'title is off by default');
     console.log('ok  working state:', a.details, '|', a.state);
+
+    const u = await waitFor(() => activities.find((x) => x && /Weekly/.test(x.state || '')), 40000);
+    assert.strictEqual(u.state, 'Weekly limit 23% used · 5h limit 5%');
+    console.log('ok  usage line:', u.state);
 
     stepStatus = 'CORTEX_STEP_STATUS_WAITING';
     const b = await waitFor(() => activities.find((x) => x && /approval/.test(x.state || '')));
     console.log('ok  approval state:', b.state);
 
+    stepStatus = 'CORTEX_STEP_STATUS_DONE'; runStatus = 'CASCADE_RUN_STATUS_IDLE'; endReason = 'EXECUTOR_TERMINATION_REASON_NO_TOOL_CALL';
+    const d = await waitFor(() => activities.find((x) => x && /Task done/.test(x.state || '')), 40000);
+    console.log('ok  done state:', d.state);
+
     fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ applicationId: '123456789012345678', largeImageKey: 'logo', language: 'pl', showTitle: true }));
     const c = await waitFor(() => activities.find((x) => x && /Zajęcia/.test(x.details || '')));
     assert.strictEqual(c.details, 'my-app · Zajęcia');
-    assert.match(c.state, /tokenów/);
+    assert.match(c.state, /tokenów|Limit tygodniowy/);
     console.log('ok  polish + title:', c.details, '|', c.state);
 
     fs.writeFileSync(path.join(gem, 'daemon', 'hub_1.json'), JSON.stringify({ pid: 999999, httpPort: 1, csrfToken: 'x' }));

@@ -9,7 +9,8 @@ Editing files · 4.3M tokens
 00:42 elapsed
 ```
 
-- **Live status:** Editing files, Reading code, Running commands, Browsing the web, Waiting for approval, Waiting for you.
+- **Live status:** Thinking, Planning, Editing files, Reading code, Running commands, Browsing the web, Running agents, Waiting for approval, Stopping, then Task done, Stopped or Hit an error for 10 minutes after a task ends, and Waiting for you.
+- **Real usage limits:** how much of your weekly and 5-hour Antigravity limit is used, read from Antigravity itself. It takes turns with the status line every 15 seconds, and the weekly reset date is in the image tooltip.
 - **Tokens** for the current conversation, plus the model and plan in the image tooltip.
 - **Private by default:** conversation titles are off, and prompts, code, file paths and your account are never sent.
 - **Zero dependencies**, Node.js 18+. Windows, macOS and Linux.
@@ -72,6 +73,7 @@ Open Antigravity and your status appears on Discord within a few seconds.
 | `node app/cli.js project off` | Hide the project name |
 | `node app/cli.js title on` | Also show the conversation title (off by default) |
 | `node app/cli.js tokens off` | Hide token counts |
+| `node app/cli.js usage off` | Hide the weekly and 5-hour limit usage |
 | `node app/cli.js alias "secret-app" "Side project"` | Show a different name for a project |
 | `node app/cli.js pause 60` | Hide the activity for 60 minutes (no number = until `resume`) |
 | `node app/cli.js uninstall` | Stop and remove autostart |
@@ -86,15 +88,15 @@ The data folder is `%LOCALAPPDATA%\Antigravity Discord Presence` on Windows, `~/
 Antigravity has no plugin hooks, so a small background process checks every few seconds:
 
 1. **Is Antigravity running?** It finds the running language server through `~/.gemini/antigravity/daemon/hub_*.json`.
-2. **Which conversation is active?** The one in `~/.gemini/antigravity/conversations/` that was written to or opened most recently.
-3. **What is the agent doing?** It asks Antigravity's own local language server, on `127.0.0.1` only, for the last steps of that conversation, the project name, the token usage and the model. These calls only read data.
+2. **Which conversation is active?** The running one, otherwise the one changed or opened most recently.
+3. **What is the agent doing?** It asks Antigravity's own local language server, on `127.0.0.1` only, which conversation is running, its last steps, how it ended, the project name, the token usage, the model and your usage limits. These calls only read data.
 4. **What to show?** It updates Discord over its local socket, at most 5 times per 20 seconds as Discord allows, and only when something changed.
 
 If the local API changes in an Antigravity update, it falls back to file timestamps and still shows Working or Waiting.
 
 ## Privacy
 
-Sent to Discord: the project name or an alias, the status, a token count, the model, the plan name, the start time, the app icon and a link to this repository. With `title on`, the conversation title is sent too.
+Sent to Discord: the project name or an alias, the status, a token count, the share of your usage limits used and the reset date, the model, the plan name, the start time, the app icon and a link to this repository. With `title on`, the conversation title is sent too.
 
 Never read or sent: your prompts, the agent's replies, code, file paths, your name or email. Nothing goes anywhere except your local Discord app. The only network request is to Discord's public API, to look up your application's icon.
 
@@ -121,7 +123,7 @@ Inspired by [claude-code-discord-presence](https://github.com/MarcelBaka/claude-
 
 ## Polski
 
-Pokazuje na Discordzie, nad czym pracujesz w Google Antigravity: projekt, co agent teraz robi, ile zużył tokenów i jaki model.
+Pokazuje na Discordzie, nad czym pracujesz w Google Antigravity: projekt, co agent teraz robi (myśli, edytuje pliki, czeka na zgodę, skończył zadanie...), ile zużył tokenów, jaki model i ile procent limitu tygodniowego i 5-godzinnego już zużyłeś.
 
 1. Zainstaluj Node.js 18+ i otwórz aplikację Discord na komputerze, nie w przeglądarce.
 2. Na [discord.com/developers/applications](https://discord.com/developers/applications) kliknij **New Application** i nazwij ją **Antigravity**. Skopiuj **Application ID**.

@@ -97,12 +97,58 @@ function category(type) {
   if (/BROWSER|URL|WEB|SEARCH_WEB/.test(t)) return 'web';
   if (/SUBAGENT/.test(t)) return 'agent';
   if (/^(MCP_TOOL|AGENCY_TOOL_CALL|GENERIC)/.test(t)) return 'tool';
+  if (/^(PLANNER_RESPONSE|USER_INPUT)/.test(t)) return 'thinking';
   if (/^(PLAN|TASK|BRAIN_UPDATE)/.test(t)) return 'plan';
   return null;
 }
 
+const RECENT_END_MS = 10 * 60 * 1000; // show "Task done" / "Stopped" for this long after a task ends
+function endState(reason) {
+  const r = String(reason || '');
+  if (/USER_CANCELED/.test(r)) return 'stopped';
+  if (/ERROR/.test(r)) return 'error';
+  if (/MAX_/.test(r)) return 'limit';
+  return 'done';
+}
+const ts = (s) => (s ? Date.parse(s) || 0 : 0);
+
 class Antigravity {
-  constructor() { this.tokens = new Map(); this.projects = new Map(); this.plan = { at: 0, name: null }; }
+  constructor() { this.tokens = new Map(); this.projects = new Map(); this.plan = { at: 0, name: null }; this.quotaCache = { at: 0, groups: null }; }
+
+  // Usage limits from Antigravity: share of the weekly and 5-hour limit already used, per model group.
+  async quota(hub, model) {
+    if (Date.now() - this.quotaCache.at > 60 * 1000) {
+      let groups = null;
+      try { groups = ((await api(hub, 'RetrieveUserQuotaSummary')).response || {}).groups || null; } catch {}
+      this.quotaCache = { at: Date.now(), groups };
+    }
+    const groups = this.quotaCache.groups;
+    if (!groups || !groups.length) return null;
+    const base = String(model || '').replace(/\s*\(.*\)\s*$/, '').trim();
+    const g = (base && groups.find((x) => String(x.description || '').includes(base))) || groups[0];
+    const out = {};
+    for (const b of g.buckets || []) {
+      const key = b.window === 'weekly' ? 'weekly' : b.window === '5h' ? 'fiveHour' : null;
+      if (!key || typeof b.remainingFraction !== 'number') continue;
+      out[key] = { used: Math.max(0, Math.min(1, 1 - b.remainingFraction)), resetAt: ts(b.resetTime) || null };
+    }
+    return out.weekly || out.fiveHour ? out : null;
+  }
+
+  // Light list of conversations with their run status (RUNNING / IDLE) from the language server.
+  async conversations(hub) {
+    const r = await api(hub, 'GetAllCascadeTrajectories');
+    return Object.entries(r.trajectorySummaries || {}).map(([id, t]) => ({
+      id,
+      title: (t.annotations && t.annotations.title) || t.summary || null,
+      run: t.status || '',
+      end: t.latestExecutorTerminationReason || '',
+      modifiedAt: ts(t.lastModifiedTime),
+      viewedAt: ts(t.annotations && t.annotations.lastUserViewTime),
+      projectId: t.trajectoryMetadata && t.trajectoryMetadata.projectId,
+      steps: Number(t.stepCount) || 0,
+    }));
+  }
 
   async tokensFor(hub, id) {
     let t = this.tokens.get(id) || { offset: 0, input: 0, output: 0, model: null };
@@ -147,34 +193,52 @@ class Antigravity {
     const hub = findHub();
     if (!hub) return { running: false };
     const now = Date.now();
-    const conv = activeConversation();
-    const s = { running: true, startedAt: hub.startedAt, status: 'waiting', category: null, project: null, title: null, tokens: null, model: null, plan: null, api: true };
+    const s = { running: true, startedAt: hub.startedAt, status: 'waiting', category: null, project: null, title: null, tokens: null, model: null, plan: null, quota: null, api: true };
+
+    // Preferred source: the language server's own list, which says which conversation is running.
+    let list = null;
+    try { list = await this.conversations(hub); } catch {}
+    let conv = null;
+    if (list && list.length) {
+      const score = (c) => Math.max(c.modifiedAt, c.viewedAt);
+      const live = list.filter((c) => /RUNNING|BUSY|CANCELING/.test(c.run));
+      conv = (live.length ? live : list).sort((a, b) => score(b) - score(a))[0];
+    } else {
+      const f = activeConversation();
+      if (f) conv = { id: f.id, title: f.title, run: '', end: '', modifiedAt: f.writtenAt, viewedAt: f.viewedAt, projectId: null, steps: 0, fileOnly: true };
+    }
     if (!conv) return s;
     s.title = conv.title;
-    const recentlyWritten = now - conv.writtenAt < RECENT_WRITE_MS;
+    const recentlyChanged = now - conv.modifiedAt < RECENT_WRITE_MS;
     try {
-      const meta = await api(hub, 'GetConversationMetadata', { conversationId: conv.id });
-      const n = Number(meta.numSteps) || 0;
-      s.project = await this.projectName(hub, meta.metadata && meta.metadata.projectId).catch(() => null);
-      if (n) {
-        const r = await api(hub, 'GetCascadeTrajectorySteps', { cascadeId: conv.id, stepOffset: Math.max(0, n - 3) });
-        const steps = r.steps || [];
-        const last = steps[steps.length - 1] || {};
-        const busy = steps.some((x) => BUSY.has(x.status));
-        if (last.status === 'CORTEX_STEP_STATUS_WAITING') s.status = 'approval';
-        else if ((busy || recentlyWritten) && now - conv.writtenAt < STALE_MS) {
-          s.status = 'working';
-          const lastTool = [...steps].reverse().map((x) => category(x.type)).find(Boolean);
-          s.category = last.type === 'CORTEX_STEP_TYPE_USER_INPUT' ? 'thinking' : lastTool || null;
-        }
+      let n = conv.steps, projectId = conv.projectId;
+      if (conv.fileOnly || !projectId) {
+        const meta = await api(hub, 'GetConversationMetadata', { conversationId: conv.id });
+        n = Number(meta.numSteps) || n;
+        projectId = meta.metadata && meta.metadata.projectId;
       }
+      s.project = await this.projectName(hub, projectId).catch(() => null);
+      let steps = [];
+      if (n) steps = (await api(hub, 'GetCascadeTrajectorySteps', { cascadeId: conv.id, stepOffset: Math.max(0, n - 3) })).steps || [];
+      const last = steps[steps.length - 1] || {};
+      const busy = steps.some((x) => BUSY.has(x.status));
+      const running = /RUNNING|BUSY/.test(conv.run) || (conv.fileOnly && (busy || recentlyChanged) && now - conv.modifiedAt < STALE_MS);
+      if (last.status === 'CORTEX_STEP_STATUS_WAITING') s.status = 'approval';
+      else if (/CANCELING/.test(conv.run)) s.status = 'canceling';
+      else if (running) {
+        s.status = 'working';
+        const lastTool = [...steps].reverse().map((x) => category(x.type)).find(Boolean);
+        s.category = last.type === 'CORTEX_STEP_TYPE_USER_INPUT' ? 'thinking' : lastTool || null;
+      } else if (conv.end && now - conv.modifiedAt < RECENT_END_MS) s.status = endState(conv.end);
+
       const t = await this.tokensFor(hub, conv.id);
       s.tokens = t.input + t.output; // fresh input + output; cached context re-reads are not counted
       s.model = t.model;
       s.plan = await this.planName(hub);
+      s.quota = await this.quota(hub, s.model);
     } catch {
       s.api = false;
-      if (recentlyWritten) s.status = 'working';
+      if (recentlyChanged) s.status = 'working';
     }
     return s;
   }

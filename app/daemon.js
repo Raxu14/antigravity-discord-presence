@@ -67,7 +67,7 @@ function writeStatus(cfg, activity) {
   try {
     fs.writeFileSync(P.status, JSON.stringify({
       pid: process.pid, updatedAt: Date.now(), discord: !!(rpc && rpc.ready), error: lastError,
-      antigravity: lastSnap ? { running: lastSnap.running, status: lastSnap.status, api: lastSnap.api } : null,
+      antigravity: lastSnap ? { running: lastSnap.running, status: lastSnap.status, api: lastSnap.api, quota: lastSnap.quota || null } : null,
       activity,
     }, null, 2));
   } catch {}

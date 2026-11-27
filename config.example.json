@@ -11,6 +11,7 @@
   "showStatus": true,
   "showTokens": true,
   "showModel": true,
+  "showUsage": true,
   "largeImageKey": "",
   "largeImageText": "Antigravity",
   "promoButton": true,
