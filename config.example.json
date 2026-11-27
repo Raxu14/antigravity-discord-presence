@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "applicationId": "YOUR_APPLICATION_ID",
+  "language": "en",
+  "activityType": "watching",
+  "showProject": true,
+  "aliases": {
+    "my-secret-project": "Side project"
+  },
+  "showTitle": false,
+  "showStatus": true,
+  "showTokens": true,
+  "showModel": true,
+  "largeImageKey": "",
+  "largeImageText": "Antigravity",
+  "promoButton": true,
+  "pausedUntil": 0
+}

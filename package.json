@@ -1,0 +1,12 @@
+{
+  "name": "antigravity-discord-presence",
+  "version": "0.1.0",
+  "description": "Discord Rich Presence for Google Antigravity: project, what the agent is doing, tokens and model. Runs locally, no dependencies.",
+  "keywords": ["antigravity", "discord", "rich-presence", "gemini"],
+  "homepage": "https://github.com/Raxu14/antigravity-discord-presence#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/Raxu14/antigravity-discord-presence.git" },
+  "bin": { "antigravity-presence": "app/cli.js" },
+  "scripts": { "test": "node test/run.test.js", "start": "node app/cli.js start" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
